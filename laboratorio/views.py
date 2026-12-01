@@ -120,6 +120,7 @@ def _insumos_del_laboratorio(laboratorio, busqueda='', estado=''):
         stock_disponible=Count('items', filter=del_lab & Q(items__estado__nombre='Disponible')),
         stock_prestado=Count('items', filter=del_lab & Q(items__estado__nombre='Prestado')),
         stock_danado=Count('items', filter=del_lab & Q(items__estado__nombre='Dañado')),
+        stock_mantenimiento=Count('items', filter=del_lab & Q(items__estado__nombre='Mantenimiento')),
         stock_perdido=Count('items', filter=del_lab & Q(items__estado__nombre='Perdido')),
     ).order_by('nombre', 'id')
 

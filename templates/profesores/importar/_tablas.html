@@ -1,0 +1,31 @@
+{# Profesores nuevos y actualizados. Espera: resumen (ResultadoProfesores.resumen()). #}
+{% if resumen.nuevos %}
+<div class="card shadow-sm mb-3" id="profesores-nuevos">
+    <div class="card-header">Profesores nuevos ({{ resumen.nuevos|length }})</div>
+    <div class="table-responsive">
+        <table class="table table-sm table-striped mb-0">
+            <thead><tr><th>Fila</th><th>Cédula</th><th>Nombre</th><th>Apellido</th><th>Correo</th><th>Programa</th><th>Activo</th></tr></thead>
+            <tbody>
+                {% for p in resumen.nuevos %}
+                <tr><td class="text-muted">{{ p.fila }}</td><td>{{ p.cedula }}</td><td>{{ p.nombre }}</td><td>{{ p.apellido }}</td><td>{{ p.correo }}</td><td>{{ p.programa|default:'—' }}</td><td>{{ p.activo|yesno:'Sí,No' }}</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endif %}
+{% if resumen.actualizados %}
+<div class="card shadow-sm mb-3" id="profesores-actualizados">
+    <div class="card-header">Profesores que se actualizan ({{ resumen.actualizados|length }})</div>
+    <div class="table-responsive">
+        <table class="table table-sm table-striped mb-0">
+            <thead><tr><th>Fila</th><th>Cédula</th><th>Nombre</th><th>Apellido</th><th>Correo</th><th>Programa</th><th>Activo</th></tr></thead>
+            <tbody>
+                {% for p in resumen.actualizados %}
+                <tr><td class="text-muted">{{ p.fila }}</td><td>{{ p.cedula }}</td><td>{{ p.nombre }}</td><td>{{ p.apellido }}</td><td>{{ p.correo }}</td><td>{{ p.programa|default:'—' }}</td><td>{{ p.activo|yesno:'Sí,No' }}</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endif %}

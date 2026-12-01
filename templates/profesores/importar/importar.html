@@ -1,0 +1,102 @@
+{% extends 'base_general.html' %}
+
+{% block contenido %}
+{% include 'profesores/importar/_encabezado.html' %}
+<p class="text-muted">
+    Sube un archivo con una fila por profesor y las columnas <strong>cedula</strong>, <strong>nombre</strong>,
+    <strong>apellido</strong>, <strong>correo</strong>, <strong>programa</strong> y <strong>activo</strong>.
+    Si la cédula ya existe, se actualizan sus datos; si no, se crea el profesor. Nunca se borra ningún profesor ni curso.
+    Nada se guarda hasta el último paso, y si alguna fila tiene un error no se guarda ninguna.
+</p>
+<ul class="text-muted small">
+    <li><strong>cedula</strong>: obligatoria, solo números, sin repetirse en el archivo.</li>
+    <li><strong>nombre</strong>, <strong>apellido</strong> y <strong>correo</strong> (@udea.edu.co): obligatorios.</li>
+    <li><strong>activo</strong>: sí o no. Vacío: un profesor nuevo queda activo y uno existente conserva su estado.</li>
+</ul>
+
+<div class="card shadow-sm mb-4">
+    <div class="card-body">
+        <form method="post" enctype="multipart/form-data" novalidate id="form-importar">
+            {% csrf_token %}
+            <div class="row g-3 align-items-end">
+                <div class="col-lg-9">
+                    <label for="{{ form.archivo.id_for_label }}" class="form-label">{{ form.archivo.label }}</label>
+                    <input type="file" name="{{ form.archivo.html_name }}" id="{{ form.archivo.id_for_label }}"
+                           class="form-control {% if form.archivo.errors %}is-invalid{% endif %}"
+                           accept=".xlsx,.xlsm,.csv" required>
+                    {% for err in form.archivo.errors %}<div class="invalid-feedback">{{ err }}</div>{% endfor %}
+                    <div class="form-text">{{ form.archivo.help_text }}</div>
+                </div>
+                <div class="col-lg-3">
+                    <button type="submit" class="btn btn-primary w-100"><i class="fa-solid fa-eye me-1"></i>Previsualizar</button>
+                    <div class="form-text">&nbsp;</div>
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
+
+{% if error %}
+<div class="alert alert-danger d-flex gap-2" role="alert" id="error-importacion">
+    <i class="fa-solid fa-circle-xmark fs-5"></i>
+    <div><strong>No se pudo leer el archivo.</strong> {{ error }}</div>
+</div>
+{% endif %}
+
+{% if preview %}
+<div id="preview-importacion">
+    <div class="d-flex flex-wrap gap-3 align-items-center mb-3">
+        <span><i class="fa-regular fa-file me-1"></i><strong>{{ preview.archivo }}</strong>
+            <span class="badge bg-light text-dark border ms-1">{{ preview.formato }}</span></span>
+        <span><i class="fa-solid fa-table-list me-1"></i>{{ preview.total_filas }} fila{{ preview.total_filas|pluralize }} de datos</span>
+    </div>
+
+    {% for aviso in preview.advertencias %}
+    <div class="alert alert-warning py-2 mb-2"><i class="fa-solid fa-triangle-exclamation me-1"></i>{{ aviso }}</div>
+    {% endfor %}
+
+    <h2 class="h6 text-uppercase text-muted mt-3">Campos detectados</h2>
+    <div class="d-flex flex-wrap gap-2 mb-3">
+        {% for campo, etiqueta in campos_sistema.items %}
+            {% if campo in preview.mapeo.values %}
+            <span class="badge bg-success"><i class="fa-solid fa-check me-1"></i>{{ etiqueta }}</span>
+            {% else %}
+            <span class="badge bg-light text-muted border">{{ etiqueta }}</span>
+            {% endif %}
+        {% endfor %}
+    </div>
+
+    <div class="card shadow-sm">
+        <div class="card-header">Vista previa</div>
+        <div class="table-responsive">
+            <table class="table table-sm table-striped table-hover mb-0 align-middle">
+                <thead>
+                    <tr>
+                        <th class="text-muted">Fila</th>
+                        {% for col in preview.columnas %}
+                        <th>{{ col.nombre }}
+                            <div>{% if col.campo %}<span class="badge bg-success-subtle text-success-emphasis fw-normal">→ {{ col.etiqueta }}</span>{% else %}<span class="badge bg-light text-muted fw-normal">sin asignar</span>{% endif %}</div>
+                        </th>
+                        {% endfor %}
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for numero, fila in preview.filas_numeradas %}
+                    <tr><td class="text-muted">{{ numero }}</td>{% for celda in fila %}<td>{{ celda }}</td>{% endfor %}</tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+    <div class="d-flex justify-content-end gap-2 mt-3">
+        <button type="submit" form="form-cancelar-importacion" class="btn btn-outline-danger" title="Descarta este archivo para subir otro">
+            <i class="fa-solid fa-xmark me-1"></i>Cancelar
+        </button>
+        <a href="{% url 'importar_profesores_mapear' %}" class="btn btn-primary" id="btn-siguiente-mapear">
+            Siguiente: Mapear columnas <i class="fa-solid fa-arrow-right ms-1"></i>
+        </a>
+    </div>
+</div>
+{% include 'profesores/importar/_cancelar.html' with paso_cancelar='importar' %}
+{% endif %}
+{% endblock %}

@@ -284,21 +284,18 @@ class TestErrores:
 
     @pytest.mark.parametrize('cantidad', ['0', '-3', 'abc', '2.5', ''])
     def test_cantidad_invalida(self, cliente_autenticado, laboratorio, profesor, cantidad):
-        # La fila 3 es válida: así la columna nunca queda vacía entera (el
-        # lector descarta las columnas sin ningún dato).
-        validacion = _importar(cliente_autenticado, laboratorio, _csv(
-            f'QUI101,Química I,111,{cantidad}',
-            'QUI109,Otra,111,5',
-        ))
+        # Una sola fila: con cantidad vacía, la columna queda vacía entera y
+        # aun así se mapea y se marca la fila (el lector no la descarta).
+        validacion = _importar(cliente_autenticado, laboratorio, _csv(f'QUI101,Química I,111,{cantidad}'))
 
         assert self._errores(validacion) == [(2, 'Cantidad de estudiantes')]
         assert not Curso.objects.exists()
 
     def test_codigo_y_nombre_obligatorios(self, cliente_autenticado, laboratorio, profesor):
+        # La columna nombre va vacía en todas las filas.
         validacion = _importar(cliente_autenticado, laboratorio, _csv(
             ',,111,25',
             'QUI102,,111,25',
-            'QUI103,Química III,111,25',
         ))
 
         assert self._errores(validacion) == [(2, 'Código'), (2, 'Nombre'), (3, 'Nombre')]

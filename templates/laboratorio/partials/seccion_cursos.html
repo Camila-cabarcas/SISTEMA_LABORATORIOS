@@ -1,11 +1,18 @@
 <div class="card p-4">
     <div class="d-flex justify-content-between align-items-center mb-3">
         <h5 class="mb-0">📚 Cursos asignados</h5>
+        <div class="d-flex gap-2">
+        <form method="post" action="{% url 'exportar_cursos_excel' %}" class="d-inline" id="form-exportar-cursos">
+            {% csrf_token %}
+            <input type="hidden" name="laboratorio" value="{{ laboratorio.id }}">
+            <button type="submit" class="btn btn-outline-success btn-sm"><i class="fa-solid fa-file-excel me-1"></i>Exportar a Excel</button>
+        </form>
         {% if is_admin %}
         <a href="{% url 'lista_cursos' %}?laboratorio={{ laboratorio.id }}" class="btn btn-outline-primary btn-sm">
             Gestionar cursos
         </a>
         {% endif %}
+        </div>
     </div>
 
     {% if cursos %}

@@ -1,0 +1,22 @@
+{% extends 'base_general.html' %}
+
+{% block contenido %}
+{% include 'profesores/importar/_encabezado.html' %}
+
+<div class="alert alert-success d-flex gap-2" id="resultado-importacion">
+    <i class="fa-solid fa-circle-check fs-5"></i>
+    <div>
+        <strong>Importación guardada: {{ resumen.nuevos|length }} profesor{{ resumen.nuevos|length|pluralize:"es" }}
+            nuevo{{ resumen.nuevos|length|pluralize }} y {{ resumen.actualizados|length }}
+            actualizado{{ resumen.actualizados|length|pluralize }}.</strong>
+        <div class="small">{{ resumen.archivo }}</div>
+    </div>
+</div>
+
+{% include 'profesores/importar/_tablas.html' %}
+
+<div class="d-flex justify-content-end gap-2">
+    <a href="{% url 'importar_profesores' %}" class="btn btn-outline-primary"><i class="fa-solid fa-file-import me-1"></i>Importar otro archivo</a>
+    <a href="{% url 'lista_profesores' %}" class="btn btn-primary">Ver profesores</a>
+</div>
+{% endblock %}

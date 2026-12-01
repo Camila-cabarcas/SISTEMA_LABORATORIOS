@@ -1,0 +1,48 @@
+{% extends 'base_general.html' %}
+
+{% block contenido %}
+{% include 'profesores/importar/_encabezado.html' %}
+
+{% if resumen.errores %}
+<div class="alert alert-danger d-flex gap-2" id="resumen-validacion">
+    <i class="fa-solid fa-circle-xmark fs-5"></i>
+    <div>
+        <strong>No se puede guardar: {{ resumen.errores|length }} error{{ resumen.errores|length|pluralize:"es" }}
+            en {{ resumen.filas_con_error }} fila{{ resumen.filas_con_error|pluralize }}.</strong>
+        <div class="small">
+            La importación es todo o nada: corrige el archivo y vuelve a subirlo. No se guardará ninguna fila mientras haya errores.
+            ({{ datos.archivo }} · {{ resumen.total_filas }} fila{{ resumen.total_filas|pluralize }})
+        </div>
+    </div>
+</div>
+
+{% include 'partials/importacion/tabla_errores.html' %}
+{% else %}
+<div class="alert {% if resumen.nuevos or resumen.actualizados %}alert-info{% else %}alert-warning{% endif %} d-flex gap-2" id="resumen-validacion">
+    <i class="fa-solid fa-clipboard-check fs-5"></i>
+    <div>
+        <strong>Se crearán {{ resumen.nuevos|length }} profesor{{ resumen.nuevos|length|pluralize:"es" }}
+            y se actualizarán {{ resumen.actualizados|length }}.</strong>
+        <div class="small">
+            {{ datos.archivo }} · {{ resumen.total_filas }} fila{{ resumen.total_filas|pluralize }}.
+            Esto es una simulación: todavía no se guardó nada.
+        </div>
+    </div>
+</div>
+{% endif %}
+
+{% include 'profesores/importar/_tablas.html' %}
+
+<div class="d-flex justify-content-end gap-2">
+    <button type="submit" form="form-cancelar-importacion" class="btn btn-outline-danger" title="Descarta la validación y vuelve a mapear las columnas">
+        <i class="fa-solid fa-xmark me-1"></i>Cancelar
+    </button>
+    <form method="post" action="{% url 'importar_profesores_confirmar' %}" id="form-confirmar">
+        {% csrf_token %}
+        <button type="submit" class="btn btn-success" {% if resumen.errores or not resumen.nuevos and not resumen.actualizados %}disabled{% endif %}>
+            <i class="fa-solid fa-floppy-disk me-1"></i>Guardar
+        </button>
+    </form>
+</div>
+{% include 'profesores/importar/_cancelar.html' with paso_cancelar='validar' %}
+{% endblock %}

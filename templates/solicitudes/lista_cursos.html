@@ -12,6 +12,11 @@
         <a href="{% url 'importar_cursos' %}" class="btn btn-outline-primary" id="btn-importar-cursos">
             <i class="fa-solid fa-file-import me-1"></i>Importar cursos
         </a>
+        <form method="post" action="{% url 'exportar_cursos_excel' %}" class="d-inline" id="form-exportar-cursos">
+            {% csrf_token %}
+            <input type="hidden" name="laboratorio" value="{% if laboratorio_id and laboratorio_id != 'ninguno' %}{{ laboratorio_id }}{% else %}todos{% endif %}">
+            <button type="submit" class="btn btn-outline-success btn-sm"><i class="fa-solid fa-file-excel me-1"></i>Exportar a Excel</button>
+        </form>
     </div>
 
     <form method="GET" class="d-flex gap-2">

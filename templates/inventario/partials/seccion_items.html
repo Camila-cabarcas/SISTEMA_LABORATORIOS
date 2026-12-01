@@ -1,6 +1,13 @@
 <div class="card p-4 shadow-sm">
     <div class="d-flex justify-content-between align-items-center mb-3">
         <h4 class="mb-0"><i class="fa-solid fa-cubes text-brand me-2"></i>Items</h4>
+        <div class="d-flex gap-2">
+        {# Insumos del laboratorio filtrado (o de todos los permitidos); el servidor valida el laboratorio. #}
+        <form method="post" action="{% url 'exportar_insumos_excel' %}" class="d-inline" id="form-exportar-insumos">
+            {% csrf_token %}
+            <input type="hidden" name="laboratorio" value="{{ lab_id|default:'todos' }}">
+            <button type="submit" class="btn btn-outline-success btn-sm"><i class="fa-solid fa-file-excel me-1"></i>Exportar insumos</button>
+        </form>
         {% if puede_gestionar_inventario %}
         <button class="btn btn-success btn-sm" type="button" data-bs-toggle="collapse"
                 data-bs-target="#form-registrar-item" aria-expanded="{% if form.errors %}true{% else %}false{% endif %}"
@@ -8,6 +15,7 @@
             <i class="fa-solid fa-plus me-1"></i>Registrar item
         </button>
         {% endif %}
+        </div>
     </div>
 
     {% if puede_gestionar_inventario %}

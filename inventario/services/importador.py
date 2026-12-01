@@ -300,7 +300,17 @@ class ImportadorInventario:
         repetidos = datos.apply(lambda fila: fila.tolist() == df.iloc[fila_encabezado].tolist(), axis=1)
         datos = datos[~repetidos] if len(datos) else datos
 
-        datos = datos.dropna(how='all').dropna(axis=1, how='all').fillna('')
+        # Una columna CON encabezado se conserva aunque esté vacía en todas
+        # las filas: tiene que aparecer en el mapeo para que el usuario la
+        # asigne (y, si el campo es obligatorio, la validación marque cada
+        # fila). Solo se descartan las columnas sin encabezado ni datos.
+        con_encabezado = {
+            nombre for nombre, original in zip(encabezados, df.iloc[fila_encabezado].tolist())
+            if original is not None
+        }
+        datos = datos.dropna(how='all')
+        sin_nada = [col for col in datos.columns if col not in con_encabezado and datos[col].isna().all()]
+        datos = datos.drop(columns=sin_nada).fillna('')
         if datos.empty:
             raise ImportacionError('El archivo solo tiene encabezados, sin filas de datos.')
         self._numeros_fila = [int(i) + 1 for i in datos.index]

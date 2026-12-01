@@ -19,6 +19,7 @@ from .views import (
     editar_programa,
     eliminar_programa,
 )
+from solicitudes import views_profesores_excel as profesores_excel
 
 urlpatterns = [
     path('', lista_usuarios, name='lista_usuarios'),
@@ -32,6 +33,17 @@ urlpatterns = [
     path('profesores/<int:id>/', detalle_profesor, name='detalle_profesor'),
     path('profesores/<int:id>/editar/', editar_profesor, name='editar_profesor'),
     path('profesores/<int:id>/desactivar/', desactivar_profesor, name='desactivar_profesor'),
+    # Exportar / importar profesores (Excel o CSV; solo Administrador)
+    path('profesores/exportar/', profesores_excel.exportar_profesores_excel, name='exportar_profesores_excel'),
+    path('profesores/importar/', profesores_excel.ImportarProfesoresView.as_view(), name='importar_profesores'),
+    path('profesores/importar/mapear/', profesores_excel.MapearProfesoresView.as_view(),
+         name='importar_profesores_mapear'),
+    path('profesores/importar/validar/', profesores_excel.ValidarProfesoresView.as_view(),
+         name='importar_profesores_validar'),
+    path('profesores/importar/confirmar/', profesores_excel.ConfirmarProfesoresView.as_view(),
+         name='importar_profesores_confirmar'),
+    path('profesores/importar/cancelar/', profesores_excel.CancelarImportacionProfesoresView.as_view(),
+         name='importar_profesores_cancelar'),
     # Programas académicos
     path('programas/', lista_programas, name='lista_programas'),
     path('programas/crear/', crear_programa, name='crear_programa'),

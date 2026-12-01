@@ -395,7 +395,6 @@ class TestImportacion:
     def test_dias_y_horas_invalidos(self, cliente_autenticado, lab_sin_secciones, profesor, dias, inicio, fin, columna):
         validacion = _importar(cliente_autenticado, lab_sin_secciones['lab'], _csv(
             f'C1,Química,111,20,{dias},{inicio},{fin},',
-            'C9,Otra,111,20,sa,08:00,10:00,',  # así ninguna columna queda vacía entera
         ))
 
         assert _errores(validacion) == [(2, columna)]

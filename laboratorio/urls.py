@@ -4,7 +4,7 @@ Rutas de la app laboratorio: CRUD de laboratorios, mapa de módulos, eventos,
 APIs de disponibilidad y la sección Personal (views_personal.py).
 """
 from django.urls import path
-from . import views_categorias, views_personal
+from . import views_categorias, views_exportar, views_personal
 from .views import (
     lista_laboratorios,
     crear_laboratorio,
@@ -29,6 +29,9 @@ from .views import (
 )
 
 urlpatterns = [
+    # Exportaciones a Excel (POST; laboratorio = id | todos)
+    path('exportar/insumos/', views_exportar.exportar_insumos_excel, name='exportar_insumos_excel'),
+    path('exportar/cursos/', views_exportar.exportar_cursos_excel, name='exportar_cursos_excel'),
     path('', lista_laboratorios, name='lista_laboratorios'),
     path('crear/', crear_laboratorio, name='crear_laboratorio'),
     path('categorias/', views_categorias.lista_categorias, name='lista_categorias_modulo'),

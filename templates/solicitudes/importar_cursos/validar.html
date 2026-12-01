@@ -16,19 +16,7 @@
     </div>
 </div>
 
-<div class="card shadow-sm mb-3 border-danger" id="tabla-errores">
-    <div class="card-header text-danger">Errores por fila</div>
-    <div class="table-responsive">
-        <table class="table table-sm mb-0">
-            <thead><tr><th>Fila</th><th>Columna</th><th>Motivo</th></tr></thead>
-            <tbody>
-                {% for e in resumen.errores %}
-                <tr><td>{{ e.fila }}</td><td>{{ e.columna }}</td><td>{{ e.mensaje }}</td></tr>
-                {% endfor %}
-            </tbody>
-        </table>
-    </div>
-</div>
+{% include 'partials/importacion/tabla_errores.html' %}
 {% else %}
 <div class="alert {% if resumen.nuevos or resumen.actualizados %}alert-info{% else %}alert-warning{% endif %} d-flex gap-2" id="resumen-validacion">
     <i class="fa-solid fa-clipboard-check fs-5"></i>

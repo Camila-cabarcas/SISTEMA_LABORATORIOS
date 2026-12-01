@@ -1,0 +1,14 @@
+{# Tabla de errores por fila de una importación (cursos, profesores). Espera: resumen.errores = [{fila, columna, mensaje}]. #}
+<div class="card shadow-sm mb-3 border-danger" id="tabla-errores">
+    <div class="card-header text-danger">Errores por fila</div>
+    <div class="table-responsive">
+        <table class="table table-sm mb-0">
+            <thead><tr><th>Fila</th><th>Columna</th><th>Motivo</th></tr></thead>
+            <tbody>
+                {% for e in resumen.errores %}
+                <tr><td>{{ e.fila }}</td><td>{{ e.columna }}</td><td>{{ e.mensaje }}</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>

@@ -593,3 +593,26 @@ class ImportarCursosForm(forms.Form):
         except ImportacionError as e:
             raise forms.ValidationError(str(e))
         return archivo
+
+
+class ImportarProfesoresForm(forms.Form):
+    """Paso 1 de la importación de profesores: solo el archivo (los
+    profesores no dependen de un laboratorio). Mismas reglas de archivo que
+    la importación de cursos."""
+
+    archivo = forms.FileField(
+        label='Archivo',
+        help_text='Excel (.xlsx) o CSV (.csv), máximo 5 MB. Columnas: cedula, nombre, apellido, '
+                  'correo, programa, activo.',
+        widget=forms.FileInput(attrs={'class': 'form-control', 'accept': '.xlsx,.xlsm,.csv'}),
+    )
+
+    def clean_archivo(self):
+        from .services.importador_profesores import ImportacionError, ImportadorProfesores
+
+        archivo = self.cleaned_data['archivo']
+        try:
+            ImportadorProfesores.validar_archivo(archivo)
+        except ImportacionError as e:
+            raise forms.ValidationError(str(e))
+        return archivo
