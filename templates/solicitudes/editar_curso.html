@@ -4,7 +4,7 @@
 
 <h1 class="mb-4">Editar Curso — {{ curso.nombre }}</h1>
 
-<div class="card p-4" style="max-width: 620px;">
+<div class="card p-4" style="max-width: 720px;">
     <form method="POST">
         {% csrf_token %}
 
@@ -56,6 +56,8 @@
                 <div class="invalid-feedback d-block">{{ form.cantidad_estudiantes.errors }}</div>
             {% endif %}
         </div>
+
+        {% include 'solicitudes/partials/curso_horario_campos.html' %}
 
         <div class="d-flex gap-2 mt-2">
             <button type="submit" class="btn btn-primary">Guardar cambios</button>

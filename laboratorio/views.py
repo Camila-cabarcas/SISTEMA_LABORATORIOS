@@ -464,8 +464,15 @@ def mapa_laboratorio(request, id):
             laboratorio, fecha, hora_inicio_filtro, hora_fin_filtro,
         )
         modulo_solicitudes = ModuloEstadoService.agrupar_por_modulo(solicitudes)
+        # Módulos ocupados por un curso en el horario consultado: misma regla
+        # que la API de disponibilidad (solicitudes/services/horario_cursos.py).
+        from solicitudes.services.horario_cursos import modulos_bloqueados, nombres_dias
+        por_curso = modulos_bloqueados(laboratorio, fecha, hora_inicio_filtro, hora_fin_filtro)
 
-        color_map = {'disponible': 'success', 'ocupado': 'danger', 'reservado': 'warning', 'inactivo': 'secondary'}
+        # 'curso' es una clase propia (.bg-curso en css/modulo_figura.css),
+        # distinta de los colores de los demás estados.
+        color_map = {'disponible': 'success', 'ocupado': 'danger', 'reservado': 'warning',
+                     'inactivo': 'secondary', 'curso': 'curso'}
 
         for modulo in laboratorio.modulos.select_related('division', 'categoria').order_by('id'):
             soles = modulo_solicitudes.get(modulo.id, [])
@@ -538,12 +545,26 @@ def mapa_laboratorio(request, id):
                     'prestamo_id':    prestamo_info['id'] if prestamo_info else None,
                 }
 
+            # Un curso en ese horario: estado 'curso' (salvo módulo inactivo,
+            # igual que en la API de disponibilidad).
+            curso_info = None
+            curso = por_curso.get(modulo.id)
+            if curso is not None and estado != 'inactivo':
+                estado = 'curso'
+                curso_info = {
+                    'codigo':  curso.codigo,
+                    'nombre':  curso.nombre,
+                    'dias':    nombres_dias(curso.dias),
+                    'horario': f"{curso.hora_inicio.strftime('%H:%M')}–{curso.hora_fin.strftime('%H:%M')}",
+                }
+
             modulos_data.append({
                 'modulo':    modulo,
                 'estado':    estado,
                 'color':     color_map[estado],
                 'solicitud': solicitud_info,
                 'motivo':    motivo,
+                'curso':     curso_info,
             })
     else:
         for modulo in laboratorio.modulos.select_related('division', 'categoria').order_by('id'):
@@ -804,19 +825,43 @@ def estado_modulos_api(request, id):
     return JsonResponse(resultado)
 
 
-def _serializar_modulos_disponibles(laboratorio, fecha, incluir_zona=False):
+def _horas_de_consulta(request):
+    """(hora_inicio, hora_fin) de ?hora_inicio=HH:MM&hora_fin=HH:MM, o
+    (None, None) si faltan, son inválidas o la de fin no es posterior."""
+    from datetime import datetime as _dt
+
+    try:
+        inicio = _dt.strptime(request.GET.get('hora_inicio', ''), '%H:%M').time()
+        fin = _dt.strptime(request.GET.get('hora_fin', ''), '%H:%M').time()
+    except ValueError:
+        return None, None
+    return (inicio, fin) if fin > inicio else (None, None)
+
+
+def _serializar_modulos_disponibles(laboratorio, fecha, incluir_zona=False, hora_inicio=None, hora_fin=None):
     """Estado del día completo (sin distinguir 'ocupado ahora mismo') para
     cada módulo del laboratorio — compartido por modulos_disponibles_api y
-    su variante pública."""
+    su variante pública.
+
+    Cursos (solicitudes/services/horario_cursos.py): un módulo que un curso
+    ocupa en ese horario queda en estado 'curso' (no seleccionable). Con
+    hora_inicio y hora_fin solo cuentan los cursos que se solapan con ese
+    rango; sin horas, cualquier curso de ese día de la semana."""
+    from solicitudes.services.horario_cursos import modulos_bloqueados
+
     solicitudes = ModuloEstadoService.solicitudes_del_laboratorio(laboratorio, fecha)
     modulo_solicitudes = ModuloEstadoService.agrupar_por_modulo(solicitudes)
+    por_curso = modulos_bloqueados(laboratorio, fecha, hora_inicio, hora_fin)
 
-    color_map = {'disponible': 'success', 'reservado': 'warning', 'inactivo': 'secondary'}
+    color_map = {'disponible': 'success', 'reservado': 'warning', 'inactivo': 'secondary', 'curso': 'danger'}
 
     modulos = []
     for modulo in laboratorio.modulos.select_related('division', 'categoria'):
         soles = modulo_solicitudes.get(modulo.id, [])
         estado = ModuloEstadoService.obtener_estado(modulo, soles, fecha, evaluar_ahora=False)
+        curso = por_curso.get(modulo.id)
+        if curso is not None and estado != 'inactivo':
+            estado = 'curso'
         data = {
             'id':            modulo.id,
             'nombre':        modulo.nombre,
@@ -828,6 +873,10 @@ def _serializar_modulos_disponibles(laboratorio, fecha, incluir_zona=False):
             'division':      {'id': modulo.division.id, 'nombre': modulo.division.nombre} if modulo.division else None,
             # None = sin categoría (se dibuja gris, forma original).
             'categoria':     _serializar_categoria(modulo.categoria) if modulo.categoria else None,
+            # Curso que ocupa el módulo en ese horario (estado 'curso'), o None.
+            'curso':         {'codigo': curso.codigo, 'nombre': curso.nombre,
+                              'hora_inicio': curso.hora_inicio.strftime('%H:%M'),
+                              'hora_fin': curso.hora_fin.strftime('%H:%M')} if estado == 'curso' else None,
         }
         if incluir_zona:
             data['zona'] = modulo.zona
@@ -867,9 +916,10 @@ def modulos_disponibles_api(request, id):
     except (ValueError, TypeError):
         fecha = date.today()
 
+    hora_inicio, hora_fin = _horas_de_consulta(request)
     categorias, hay_sin_categoria = _serializar_categorias(laboratorio)
     return JsonResponse({
-        'modulos':    _serializar_modulos_disponibles(laboratorio, fecha),
+        'modulos':    _serializar_modulos_disponibles(laboratorio, fecha, hora_inicio=hora_inicio, hora_fin=hora_fin),
         'divisiones': _serializar_divisiones(laboratorio),
         'categorias': categorias,
         'hay_sin_categoria': hay_sin_categoria,
@@ -889,7 +939,9 @@ def modulos_disponibles_publica_api(request, id):
     except (ValueError, TypeError):
         fecha = date.today()
 
-    modulos = _serializar_modulos_disponibles(laboratorio, fecha, incluir_zona=True)
+    hora_inicio, hora_fin = _horas_de_consulta(request)
+    modulos = _serializar_modulos_disponibles(laboratorio, fecha, incluir_zona=True,
+                                              hora_inicio=hora_inicio, hora_fin=hora_fin)
     categorias, hay_sin_categoria = _serializar_categorias(laboratorio)
     return JsonResponse({
         'modulos': modulos,

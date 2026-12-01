@@ -242,6 +242,17 @@ def crear_reserva(request):
                     if error_profesor:
                         errors.append(error_profesor)
 
+            # Horario de cursos: los módulos elegidos (o todo el laboratorio,
+            # si no se eligió ninguno) no pueden estar ocupados por un curso.
+            # Misma regla que los formularios públicos y crear_reserva().
+            if fecha_obj and hora_inicio_obj and hora_fin_obj and necesita and laboratorio and not errors:
+                from solicitudes.services.horario_cursos import error_bloqueo_por_curso
+                ids_elegidos = [int(x) for x in request.POST.get('modulos_ids', '').split(',') if x.strip().isdigit()]
+                error_curso = error_bloqueo_por_curso(laboratorio, fecha_obj, hora_inicio_obj, hora_fin_obj,
+                                                      ids_elegidos or None)
+                if error_curso:
+                    errors.append(error_curso)
+
             if fecha_obj and hora_inicio_obj and not errors:
                 fecha_dt = datetime.combine(fecha_obj, hora_inicio_obj)
 

@@ -20,6 +20,13 @@ from .views import (
     lista_solicitudes_profesores,
     detalle_solicitud_profesor,
 )
+from .views_importar_cursos import (
+    CancelarImportacionCursosView,
+    ConfirmarCursosView,
+    ImportarCursosView,
+    MapearCursosView,
+    ValidarCursosView,
+)
 
 urlpatterns = [
     path('estudiante/', solicitud_estudiante, name='solicitud_estudiante'),
@@ -34,6 +41,12 @@ urlpatterns = [
     path('cursos/crear/', crear_curso, name='crear_curso'),
     path('cursos/<int:id>/editar/', editar_curso, name='editar_curso'),
     path('cursos/<int:id>/eliminar/', eliminar_curso, name='eliminar_curso'),
+    # Importación de cursos (fase 4): mismo flujo que la de inventario
+    path('cursos/importar/', ImportarCursosView.as_view(), name='importar_cursos'),
+    path('cursos/importar/mapear/', MapearCursosView.as_view(), name='importar_cursos_mapear'),
+    path('cursos/importar/validar/', ValidarCursosView.as_view(), name='importar_cursos_validar'),
+    path('cursos/importar/confirmar/', ConfirmarCursosView.as_view(), name='importar_cursos_confirmar'),
+    path('cursos/importar/cancelar/', CancelarImportacionCursosView.as_view(), name='importar_cursos_cancelar'),
     # Registro público de profesores
     path('registro-profesor/', registro_profesor_publico, name='registro_profesor_publico'),
     path('solicitudes-profesores/', lista_solicitudes_profesores, name='lista_solicitudes_profesores'),

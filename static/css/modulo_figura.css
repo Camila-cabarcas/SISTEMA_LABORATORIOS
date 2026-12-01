@@ -101,3 +101,8 @@
 
 /* Ícono SVG de mesa: mismo tamaño visual que los íconos de Font Awesome. */
 .modulo-figura-icono.icono-mesa { width: 1.35em; height: 1em; display: inline-block; flex-shrink: 0; }
+
+/* Estado «Curso»: módulo ocupado por el horario semanal de un curso
+   (mapa del laboratorio). Color propio, distinto de los estados de Bootstrap
+   que usan disponible, ocupado, reservado e inactivo. */
+.bg-curso { background-color: #6f42c1 !important; color: #fff !important; }

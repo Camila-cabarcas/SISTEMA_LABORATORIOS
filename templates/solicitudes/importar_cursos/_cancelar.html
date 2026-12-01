@@ -1,0 +1,5 @@
+{# Formulario de "Cancelar" del paso actual. Espera: paso_cancelar (importar / mapear / validar, ver CancelarImportacionCursosView). Los botones Cancelar lo envían con form="form-cancelar-importacion". #}
+<form method="post" action="/solicitudes/cursos/importar/cancelar/" id="form-cancelar-importacion" class="d-none">
+    {% csrf_token %}
+    <input type="hidden" name="paso" value="{{ paso_cancelar }}">
+</form>

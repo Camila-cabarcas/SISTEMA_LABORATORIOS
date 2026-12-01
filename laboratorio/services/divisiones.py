@@ -212,6 +212,16 @@ def guardar_mapa(laboratorio, datos):
 
         if 'divisiones' in datos:
             divisiones = _leer_divisiones(laboratorio, datos['divisiones'])
+            # Curso.seccion es PROTECT: una sección con cursos no se elimina.
+            conservadas = {d.id for d in divisiones if d.pk}
+            con_cursos = (laboratorio.divisiones.exclude(id__in=conservadas)
+                          .filter(cursos__isnull=False).distinct().order_by('nombre'))
+            if con_cursos:
+                nombres = ', '.join(f'"{d.nombre}"' for d in con_cursos)
+                raise MapaInvalido(
+                    f'No se puede eliminar {nombres}: tiene cursos asignados. '
+                    'Cambia la sección de esos cursos antes de eliminarla.'
+                )
         else:
             divisiones = list(laboratorio.divisiones.all())
 

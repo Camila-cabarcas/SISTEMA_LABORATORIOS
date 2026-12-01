@@ -93,6 +93,10 @@ def solicitud_profesor(request):
                 try:
                     CrearSolicitudReservaService.crear_libre(**datos_libres)
                     return redirect('/solicitudes/exitosa/?tipo=profesor')
+                except ValidationError as e:
+                    # Reglas de negocio (límite, veto, horario de un curso):
+                    # el mensaje tal cual, sin el prefijo de error genérico.
+                    errores_libres = list(e.messages)
                 except Exception as e:
                     errores_libres = [f'Error al procesar la solicitud: {e}']
 

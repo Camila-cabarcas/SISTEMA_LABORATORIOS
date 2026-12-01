@@ -1,0 +1,70 @@
+{# Horario semanal y sección del curso (CursoForm). Lo incluyen crear_curso.html y editar_curso.html. #}
+<fieldset class="border rounded p-3 mb-3" id="curso-horario">
+    <legend class="float-none w-auto px-2 fs-6 fw-semibold mb-0">Horario semanal</legend>
+    <p class="text-muted small mb-2">
+        Se repite todo el semestre y bloquea los módulos de la sección (o de todo el laboratorio, si no tiene
+        secciones) durante ese horario. Déjalo vacío si el curso no tiene horario fijo.
+    </p>
+
+    <div class="mb-3">
+        <label class="form-label" for="{{ form.dias.id_for_label }}">{{ form.dias.label }}</label>
+        <input type="text" name="{{ form.dias.html_name }}" id="{{ form.dias.id_for_label }}"
+               value="{{ form.dias.value|default_if_none:'' }}" placeholder="lu, mi"
+               class="form-control {% if form.dias.errors %}is-invalid{% endif %}">
+        {% for err in form.dias.errors %}<div class="invalid-feedback d-block">{{ err }}</div>{% endfor %}
+        <div class="form-text">{{ form.dias.help_text }}</div>
+    </div>
+
+    <div class="row">
+        <div class="col-md-6 mb-3">
+            <label class="form-label" for="{{ form.hora_inicio.id_for_label }}">{{ form.hora_inicio.label }}</label>
+            <input type="time" name="{{ form.hora_inicio.html_name }}" id="{{ form.hora_inicio.id_for_label }}"
+                   value="{{ form.hora_inicio.value|default_if_none:'' }}"
+                   class="form-control {% if form.hora_inicio.errors %}is-invalid{% endif %}">
+            {% for err in form.hora_inicio.errors %}<div class="invalid-feedback d-block">{{ err }}</div>{% endfor %}
+        </div>
+        <div class="col-md-6 mb-3">
+            <label class="form-label" for="{{ form.hora_fin.id_for_label }}">{{ form.hora_fin.label }}</label>
+            <input type="time" name="{{ form.hora_fin.html_name }}" id="{{ form.hora_fin.id_for_label }}"
+                   value="{{ form.hora_fin.value|default_if_none:'' }}"
+                   class="form-control {% if form.hora_fin.errors %}is-invalid{% endif %}">
+            {% for err in form.hora_fin.errors %}<div class="invalid-feedback d-block">{{ err }}</div>{% endfor %}
+        </div>
+    </div>
+
+    <div class="mb-0">
+        <label class="form-label" for="{{ form.seccion.id_for_label }}">{{ form.seccion.label }}</label>
+        {{ form.seccion }}
+        {% for err in form.seccion.errors %}<div class="invalid-feedback d-block">{{ err }}</div>{% endfor %}
+        <div class="form-text" id="ayuda-seccion">
+            Obligatoria si el laboratorio tiene secciones; vacía si no tiene (el curso ocupa todo el laboratorio).
+        </div>
+    </div>
+</fieldset>
+
+<script>
+(function () {
+    // Solo presentación: muestra las secciones del laboratorio elegido.
+    // El servidor (CursoForm.clean) valida la sección de todas formas.
+    var lab = document.getElementById('{{ form.laboratorio.id_for_label }}');
+    var seccion = document.getElementById('{{ form.seccion.id_for_label }}');
+    if (!lab || !seccion) return;
+
+    function filtrar() {
+        var hay = false;
+        Array.prototype.forEach.call(seccion.options, function (opcion) {
+            if (!opcion.value) return;  // "Sin sección"
+            var visible = opcion.dataset.laboratorio === lab.value;
+            opcion.hidden = !visible;
+            opcion.disabled = !visible;
+            if (visible) hay = true;
+            if (!visible && opcion.selected) seccion.value = '';
+        });
+        seccion.disabled = !hay;
+        if (!hay) seccion.value = '';
+    }
+
+    lab.addEventListener('change', filtrar);
+    filtrar();
+})();
+</script>

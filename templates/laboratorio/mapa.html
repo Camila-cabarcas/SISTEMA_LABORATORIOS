@@ -113,6 +113,7 @@
       <span class="leyenda-estado"><span class="punto bg-danger"></span>Ocupado</span>
       <span class="leyenda-estado"><span class="punto bg-warning"></span>Reservado</span>
       <span class="leyenda-estado"><span class="punto bg-secondary"></span>No disponible</span>
+      <span class="leyenda-estado" id="leyenda-estado-curso"><span class="punto bg-curso"></span>Curso</span>
     </div>
     {% endif %}
     {% include 'laboratorio/partials/leyenda_categorias.html' %}
@@ -142,6 +143,12 @@
        {% if usa_posiciones %}
        data-x="{{ item.x }}"
        data-y="{{ item.y }}"
+       {% endif %}
+       {% if item.curso %}
+       data-curso-codigo="{{ item.curso.codigo }}"
+       data-curso-nombre="{{ item.curso.nombre }}"
+       data-curso-dias="{{ item.curso.dias }}"
+       data-curso-horario="{{ item.curso.horario }}"
        {% endif %}
        {% if item.solicitud %}
        data-sol-nombre="{{ item.solicitud.nombre }}"
@@ -215,6 +222,17 @@
             <tr><th class="text-muted">Estado</th><td id="modal-estado">—</td></tr>
           </tbody>
         </table>
+
+        <div id="modal-curso-section" class="d-none mt-3">
+          <h6 class="fw-semibold border-top pt-3">Curso que ocupa el módulo</h6>
+          <table class="table table-sm mb-0">
+            <tbody>
+              <tr><th class="text-muted" style="width:40%">Curso</th><td id="modal-curso-nombre">—</td></tr>
+              <tr><th class="text-muted">Código</th><td id="modal-curso-codigo">—</td></tr>
+              <tr><th class="text-muted">Horario</th><td id="modal-curso-horario">—</td></tr>
+            </tbody>
+          </table>
+        </div>
 
         <div id="modal-motivo-section" class="d-none mt-2">
           <div class="alert alert-secondary py-2 mb-0">
@@ -415,7 +433,9 @@ function crearSeat(data) {
     ? { nombre: d.categoriaNombre, color: d.categoriaColor, forma: d.categoriaForma }
     : null;
   let horario = '';
-  if (d.solInicio && d.solFin && (d.estado === 'reservado' || d.estado === 'ocupado')) {
+  if (d.estado === 'curso' && d.cursoCodigo) {
+    horario = `${d.cursoCodigo} ${d.cursoHorario}`;
+  } else if (d.solInicio && d.solFin && (d.estado === 'reservado' || d.estado === 'ocupado')) {
     horario = `${d.solInicio}–${d.solFin}`;
   }
   // Color y figura = categoría; disponibilidad = punto en la esquina.
@@ -446,16 +466,30 @@ function crearSeat(data) {
     });
   }
   if (d.prestamoId) div.dataset.prestamoId = d.prestamoId;
+  if (d.cursoCodigo) {
+    Object.assign(div.dataset, {
+      cursoCodigo: d.cursoCodigo, cursoNombre: d.cursoNombre || '',
+      cursoDias: d.cursoDias || '', cursoHorario: d.cursoHorario || '',
+    });
+    // Tooltip: curso (nombre y código) y su horario semanal.
+    div.title = textoCurso(d);
+  }
   return div;
+}
+
+function textoCurso(d) {
+  return `Curso ${d.cursoNombre} (${d.cursoCodigo}) · ${d.cursoDias} ${d.cursoHorario}`;
 }
 
 const LABELS = {
   disponible: 'Disponible', ocupado: 'Ocupado (en uso ahora)',
   reservado:  'Reservado',  inactivo: 'No disponible',
+  curso:      'Curso',
 };
 const COLORS = {
   disponible: 'success', ocupado:   'danger',
   reservado:  'warning', inactivo:  'secondary',
+  curso:      'curso',
 };
 
 let moduloActual = null;
@@ -476,6 +510,16 @@ document.getElementById('modalModulo').addEventListener('show.bs.modal', functio
     `<span class="badge bg-${color}">${LABELS[d.estado] || d.estado}</span>`;
   document.getElementById('modal-header').className =
     `modal-header bg-${color} ${color === 'warning' ? 'text-dark' : 'text-white'}`;
+
+  const cursoSec = document.getElementById('modal-curso-section');
+  if (d.estado === 'curso' && d.cursoCodigo) {
+    cursoSec.classList.remove('d-none');
+    document.getElementById('modal-curso-nombre').textContent  = d.cursoNombre;
+    document.getElementById('modal-curso-codigo').textContent  = d.cursoCodigo;
+    document.getElementById('modal-curso-horario').textContent = `${d.cursoDias} ${d.cursoHorario}`;
+  } else {
+    cursoSec.classList.add('d-none');
+  }
 
   const motivoSec = document.getElementById('modal-motivo-section');
   if (d.estado === 'inactivo' && d.motivo && d.motivo.trim() !== '') {
@@ -601,6 +645,10 @@ function actualizarEstados() {
       document.querySelectorAll('.modulo-seat').forEach(seat => {
         const id = seat.dataset.id;
         if (!estados[id]) return;
+        // /modulos/estado/ no conoce los cursos: un módulo en estado 'curso'
+        // solo cambia si pasa a inactivo (el horario del curso no cambia
+        // mientras la página está abierta).
+        if (seat.dataset.estado === 'curso' && estados[id].estado !== 'inactivo') return;
         const nuevoColor = estados[id].color;
         const viejoColor = seat.dataset.color;
         if (nuevoColor !== viejoColor) {

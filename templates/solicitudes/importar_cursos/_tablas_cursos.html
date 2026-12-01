@@ -1,0 +1,31 @@
+{# Cursos nuevos y actualizados. Espera: resumen (ResultadoCursos.resumen()). #}
+{% if resumen.nuevos %}
+<div class="card shadow-sm mb-3" id="cursos-nuevos">
+    <div class="card-header">Cursos nuevos ({{ resumen.nuevos|length }})</div>
+    <div class="table-responsive">
+        <table class="table table-sm table-striped mb-0">
+            <thead><tr><th>Fila</th><th>Código</th><th>Nombre</th><th>Profesor</th><th>Estudiantes</th><th>Días</th><th>Horario</th><th>Sección</th></tr></thead>
+            <tbody>
+                {% for c in resumen.nuevos %}
+                <tr><td class="text-muted">{{ c.fila }}</td><td>{{ c.codigo }}</td><td>{{ c.nombre }}</td><td>{{ c.profesor }}</td><td>{{ c.cantidad }}</td><td>{{ c.dias }}</td><td>{{ c.horario }}</td><td>{{ c.seccion }}</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endif %}
+{% if resumen.actualizados %}
+<div class="card shadow-sm mb-3" id="cursos-actualizados">
+    <div class="card-header">Cursos que se actualizan ({{ resumen.actualizados|length }})</div>
+    <div class="table-responsive">
+        <table class="table table-sm table-striped mb-0">
+            <thead><tr><th>Fila</th><th>Código</th><th>Nombre</th><th>Profesor</th><th>Estudiantes</th><th>Días</th><th>Horario</th><th>Sección</th></tr></thead>
+            <tbody>
+                {% for c in resumen.actualizados %}
+                <tr><td class="text-muted">{{ c.fila }}</td><td>{{ c.codigo }}</td><td>{{ c.nombre }}</td><td>{{ c.profesor }}</td><td>{{ c.cantidad }}</td><td>{{ c.dias }}</td><td>{{ c.horario }}</td><td>{{ c.seccion }}</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endif %}

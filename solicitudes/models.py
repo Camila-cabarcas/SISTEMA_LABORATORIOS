@@ -79,14 +79,58 @@ class Curso(models.Model):
         blank=True,
         related_name='cursos',
     )
+    # Horario semanal (se repite todo el semestre; no hay fechas). Ver
+    # solicitudes/services/horario_cursos.py. Opcionales en la base solo
+    # por los cursos anteriores a esta regla: un curso sin horario no
+    # bloquea nada. dias = lista de códigos 'lu'..'do' (DIAS_SEMANA).
+    dias = models.JSONField(default=list, blank=True)
+    hora_inicio = models.TimeField(null=True, blank=True)
+    hora_fin = models.TimeField(null=True, blank=True)
+    # Sección (Division) del laboratorio que ocupa el curso. Vacía = el curso
+    # ocupa todo el laboratorio (laboratorios sin secciones). PROTECT: una
+    # sección con cursos no se puede borrar.
+    seccion = models.ForeignKey(
+        'laboratorio.Division',
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name='cursos',
+    )
 
     def clean(self):
+        from solicitudes.services.horario_cursos import CODIGOS_DIA, describir_horario, cursos_que_cruzan
+
         errors = {}
         if self.cantidad_estudiantes is not None and self.cantidad_estudiantes < 1:
             errors['cantidad_estudiantes'] = 'La cantidad de estudiantes debe ser al menos 1.'
         # Que haya profesor lo exige el campo (obligatorio); aquí, que esté activo.
         if self.profesor_id and not self.profesor.activo:
             errors['profesor'] = 'El profesor seleccionado no está activo.'
+
+        if not isinstance(self.dias, list) or any(d not in CODIGOS_DIA for d in self.dias):
+            errors['dias'] = 'Días inválidos: usa una lista con lu, ma, mi, ju, vi, sa o do.'
+        else:
+            # Normaliza: sin repetidos y en orden de la semana.
+            self.dias = [c for c in CODIGOS_DIA if c in self.dias]
+        partes_horario = [bool(self.dias), self.hora_inicio is not None, self.hora_fin is not None]
+        if any(partes_horario) and not all(partes_horario):
+            errors.setdefault('dias', 'El horario necesita días, hora de inicio y hora de fin.')
+        if self.hora_inicio is not None and self.hora_fin is not None and self.hora_fin <= self.hora_inicio:
+            errors['hora_fin'] = 'La hora de fin debe ser posterior a la hora de inicio.'
+
+        if self.seccion_id:
+            if self.laboratorio_id is None:
+                errors['seccion'] = 'Un curso sin laboratorio no puede tener sección.'
+            elif self.seccion.laboratorio_id != self.laboratorio_id:
+                errors['seccion'] = 'La sección debe ser del laboratorio del curso.'
+
+        if not errors:
+            cruces = cursos_que_cruzan(self)
+            if cruces:
+                otro = cruces[0]
+                errors[NON_FIELD_ERRORS] = (
+                    f'El horario se cruza con el curso {otro.codigo} ({describir_horario(otro)}).'
+                )
         if errors:
             raise ValidationError(errors)
 
@@ -219,6 +263,13 @@ class SolicitudReserva(models.Model):
 
             if self.laboratorio and self.fecha_reserva:
                 self._validar_horario_laboratorio(errors)
+
+            # Curso que ocupa TODO el laboratorio en ese horario (laboratorio
+            # sin secciones). Los módulos puntuales de una sección se validan
+            # donde se conocen (formularios y crear_reserva()).
+            error_curso = self.error_bloqueo_por_curso()
+            if error_curso:
+                errors[NON_FIELD_ERRORS] = error_curso
 
             # Validar horas acumuladas en el día
             if self.fecha_reserva and not errors.get('hora_fin'):
@@ -355,14 +406,35 @@ class SolicitudReserva(models.Model):
                     f'{horario.hora_inicio.strftime("%H:%M")} - {horario.hora_fin.strftime("%H:%M")}'
                 )
 
+    def error_bloqueo_por_curso(self, modulo_ids=None):
+        """Mensaje si esta reserva (que necesita módulos) cae sobre el
+        horario de un curso, o None. Con `modulo_ids`, si alguno de esos
+        módulos está bloqueado; sin módulos, si un curso ocupa todo el
+        laboratorio. Una reserva sin módulos (solo insumos) no se bloquea.
+        Regla única en solicitudes/services/horario_cursos.py."""
+        if not self.necesita_modulo or not self.laboratorio_id:
+            return None
+        from solicitudes.services.horario_cursos import error_bloqueo_por_curso
+        return error_bloqueo_por_curso(
+            self.laboratorio, self.fecha_reserva, self.hora_inicio, self.hora_fin, modulo_ids,
+        )
+
+    def modulos_libres_de_cursos(self):
+        """Módulos activos del laboratorio que ningún curso ocupa en el
+        horario de esta reserva (para el reparto automático)."""
+        from solicitudes.services.horario_cursos import modulos_bloqueados
+
+        modulos = Modulo.objects.filter(laboratorio=self.laboratorio, disponible=True)
+        if self.fecha_reserva and self.hora_inicio is not None and self.hora_fin is not None:
+            bloqueados = modulos_bloqueados(self.laboratorio, self.fecha_reserva, self.hora_inicio, self.hora_fin)
+            modulos = modulos.exclude(id__in=list(bloqueados))
+        return modulos
+
     def asignar_modulos_automaticamente(self):
         if self.tipo_solicitante == 'profesor' and self.necesita_modulo and self.curso:
             cantidad_necesaria = self.curso.cantidad_estudiantes
 
-            modulos_disponibles = Modulo.objects.filter(
-                laboratorio=self.laboratorio,
-                disponible=True
-            )[:cantidad_necesaria]
+            modulos_disponibles = self.modulos_libres_de_cursos()[:cantidad_necesaria]
 
             if modulos_disponibles.count() < cantidad_necesaria:
                 raise ValidationError(
@@ -379,6 +451,16 @@ class SolicitudReserva(models.Model):
 
         if self.reserva:
             return self.reserva
+
+        # Último control, común a todos los flujos (estudiante, profesor,
+        # libre y reserva interna): los módulos ya asignados no pueden estar
+        # ocupados por un curso en ese horario.
+        if self.necesita_modulo:
+            error_curso = self.error_bloqueo_por_curso(
+                list(self.modulos_asignados.values_list('id', flat=True))
+            )
+            if error_curso:
+                raise ValidationError(error_curso)
 
         estado_aprobada = EstadoReserva.objects.filter(nombre='Aprobada').first()
         if not estado_aprobada:

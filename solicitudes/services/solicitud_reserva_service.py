@@ -219,14 +219,22 @@ class CrearSolicitudReservaService:
             from vetos.services import mensaje_bloqueo
             raise ValidationError(mensaje_bloqueo(veto))
 
+        # Horario de cursos (solicitudes/services/horario_cursos.py): los
+        # módulos elegidos no pueden estar ocupados por un curso; sin módulos
+        # elegidos, el reparto automático salta los ocupados y solo se
+        # rechaza si un curso ocupa todo el laboratorio.
+        modulos_ids = [int(x) for x in modulos_ids_str.split(',') if x.strip().isdigit()] if modulos_ids_str else []
+        error_curso = solicitud.error_bloqueo_por_curso(modulos_ids or None)
+        if error_curso:
+            raise ValidationError(error_curso)
+
         solicitud.save()
 
         if necesita_modulo:
-            if modulos_ids_str:
-                modulos_ids = [int(x) for x in modulos_ids_str.split(',') if x.strip().isdigit()]
+            if modulos_ids:
                 modulos = Modulo.objects.filter(id__in=modulos_ids, laboratorio=laboratorio, disponible=True)
             else:
-                modulos = Modulo.objects.filter(laboratorio=laboratorio, disponible=True)[:cantidad]
+                modulos = solicitud.modulos_libres_de_cursos()[:cantidad]
             solicitud.modulos_asignados.set(modulos)
 
         if insumos_ids_str:
