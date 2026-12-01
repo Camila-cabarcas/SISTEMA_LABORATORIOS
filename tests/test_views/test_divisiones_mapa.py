@@ -123,13 +123,25 @@ class TestGuardarEndpoint:
         assert salones['a'].division is None
         assert salones['b'].division == salones['s2']
 
-    def test_solo_administrador(self, client, usuario_laboratorista, laboratorio):
-        client.force_login(usuario_laboratorista)
-        resp = _guardar(client, laboratorio, {'modulos': [], 'divisiones': [
+    @pytest.mark.parametrize('fixture_usuario, en_otro_lab, status', [
+        ('usuario_admin', False, 200),
+        ('usuario_laboratorista', False, 200),  # asignado a `laboratorio`
+        ('usuario_laboratorista', True, 403),   # otro_lab no es suyo
+        ('usuario_monitor', False, 403),
+        ('usuario_estudiante', False, 403),
+    ])
+    def test_administrador_o_laboratorista_asignado_puede_guardar(
+            self, request, client, laboratorio, otro_lab, fixture_usuario, en_otro_lab, status):
+        client.force_login(request.getfixturevalue(fixture_usuario))
+        lab = otro_lab if en_otro_lab else laboratorio
+        resp = _guardar(client, lab, {'modulos': [], 'divisiones': [
             {'nombre': 'S', 'x': 0, 'y': 0, 'ancho': 300, 'alto': 200},
         ]})
-        assert resp.status_code == 403
-        assert not Division.objects.exists()
+        assert resp.status_code == status
+        if status == 200:
+            assert list(Division.objects.values_list('laboratorio_id', 'nombre')) == [(lab.id, 'S')]
+        else:
+            assert not Division.objects.exists()
 
     def test_json_invalido_400(self, cliente_autenticado, laboratorio):
         resp = cliente_autenticado.post(reverse('guardar_mapa', args=[laboratorio.id]),

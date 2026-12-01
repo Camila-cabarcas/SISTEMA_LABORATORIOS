@@ -243,3 +243,8 @@ def filtrar_reservas_visibles(usuario, reservas):
     if es_monitor(usuario):
         reservas = reservas.filter(solicitud__tipo_solicitante=TIPO_ESTUDIANTE)
     return reservas.distinct()
+
+def puede_editar_mapa(usuario, laboratorio):
+    """Administrador en cualquier laboratorio; Laboratorista solo en los suyos.
+    El Monitor no edita el mapa."""
+    return es_administrador(usuario) or es_laboratorista_del_laboratorio(usuario, laboratorio)

@@ -45,13 +45,19 @@ def test_anonimo_redirige_al_login(client, laboratorio):
     assert response.url.startswith('/login/')
 
 
-@pytest.mark.parametrize('rol', ['Laboratorista', 'Estudiante'])
-def test_otros_roles_reciben_403(client, catalogos, laboratorio, rol):
+@pytest.mark.parametrize('rol, asignado_aqui, status', [
+    ('Laboratorista', True, 200),   # el laboratorista de este laboratorio edita
+    ('Laboratorista', False, 403),  # el de otro laboratorio, no
+    ('Estudiante', True, 403),      # ni siendo encargado del lab
+])
+def test_roles_sin_asignacion_reciben_403(client, catalogos, laboratorio, otro_laboratorio_con_modulo,
+                                          rol, asignado_aqui, status):
     usuario = _usuario(rol, f'user_{rol.lower()}')
-    laboratorio.laboratoristas.add(usuario)  # ni siendo encargado del lab
+    destino = laboratorio if asignado_aqui else otro_laboratorio_con_modulo.laboratorio
+    destino.laboratoristas.add(usuario)
     client.force_login(usuario)
 
-    assert client.get(_url(laboratorio)).status_code == 403
+    assert client.get(_url(laboratorio)).status_code == status
 
 
 def test_is_staff_sin_rol_administrador_recibe_403(client, catalogos, laboratorio):
@@ -232,18 +238,24 @@ def test_get_no_permitido_405(cliente_autenticado, laboratorio):
     assert cliente_autenticado.get(_url_guardar(laboratorio)).status_code == 405
 
 
-@pytest.mark.parametrize('rol', ['Laboratorista', 'Estudiante'])
-def test_guardar_otros_roles_403_y_no_guarda(client, catalogos, laboratorio, modulos, rol):
+@pytest.mark.parametrize('rol, asignado_aqui, status, posicion', [
+    ('Laboratorista', True, 200, (99, 99)),  # el laboratorista de este laboratorio guarda
+    ('Laboratorista', False, 403, (0, 0)),   # el de otro laboratorio, no y no mueve nada
+    ('Estudiante', True, 403, (0, 0)),
+])
+def test_guardar_otros_roles_403_y_no_guarda(client, catalogos, laboratorio, modulos, otro_laboratorio_con_modulo,
+                                             rol, asignado_aqui, status, posicion):
     usuario = _usuario(rol, f'user_{rol.lower()}')
-    laboratorio.laboratoristas.add(usuario)
+    destino = laboratorio if asignado_aqui else otro_laboratorio_con_modulo.laboratorio
+    destino.laboratoristas.add(usuario)
     client.force_login(usuario)
     a, _ = modulos
 
     response = _post(client, laboratorio, {'modulos': [{'id': a.id, 'x': 99, 'y': 99}]})
 
-    assert response.status_code == 403
+    assert response.status_code == status
     a.refresh_from_db()
-    assert (a.posicion_x, a.posicion_y) == (0, 0)
+    assert (a.posicion_x, a.posicion_y) == posicion
 
 
 def test_guardar_anonimo_redirige_al_login(client, laboratorio, modulos):
@@ -289,9 +301,9 @@ def test_mapa_muestra_boton_editar_al_administrador(cliente_autenticado, laborat
     assert 'target=' not in etiqueta  # misma pestaña
 
 
-def test_mapa_no_muestra_boton_editar_al_encargado(client, catalogos, laboratorio):
-    # El rol Laboratorio ve el mapa (y es_admin=True ahí), pero el editor le
-    # daría 403: el botón no debe aparecer.
+def test_mapa_muestra_boton_editar_al_laboratorista_asignado(client, catalogos, laboratorio):
+    # El laboratorista asignado a este laboratorio puede editar su mapa:
+    # el botón debe aparecer.
     encargado = _usuario('Laboratorista', 'encargado_mapa')
     laboratorio.laboratoristas.add(encargado)
     client.force_login(encargado)
@@ -300,8 +312,10 @@ def test_mapa_no_muestra_boton_editar_al_encargado(client, catalogos, laboratori
 
     assert response.status_code == 200
     assert response.context['es_admin'] is True
-    assert response.context['puede_editar_mapa'] is False
-    assert '/editar-mapa/' not in response.content.decode()
+    assert response.context['puede_editar_mapa'] is True
+    contenido = response.content.decode()
+    assert f'href="/laboratorio/{laboratorio.id}/editar-mapa/"' in contenido
+    assert '✏️ Editar Mapa' in contenido
 
 
 # ── Mapa normal: usa las posiciones guardadas ─────────────────────────────────

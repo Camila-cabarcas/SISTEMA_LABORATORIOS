@@ -134,9 +134,15 @@ def test_laboratorista_no_levanta_veto_de_dano_de_otro_laboratorio(como, otro_la
     assert 'laboratorios que tienes asignados' in resp.content.decode()
 
 
-@pytest.mark.parametrize('rol, status', [('admin', 200), ('laboratorista', 403), ('monitor', 403)])
-def test_editar_mapa(como, rol, status, laboratorio):
-    assert como(rol).get(f'/laboratorio/{laboratorio.id}/editar-mapa/').status_code == status
+@pytest.mark.parametrize('rol, en_otro_lab, status', [
+    ('admin', False, 200),
+    ('laboratorista', False, 200),  # su laboratorio
+    ('laboratorista', True, 403),   # otro_lab no es suyo
+    ('monitor', False, 403),
+])
+def test_editar_mapa(como, rol, en_otro_lab, status, laboratorio, otro_lab):
+    lab = otro_lab if en_otro_lab else laboratorio
+    assert como(rol).get(f'/laboratorio/{lab.id}/editar-mapa/').status_code == status
 
 
 @pytest.mark.parametrize('rol, borra', [('admin', True), ('laboratorista', True), ('monitor', False)])

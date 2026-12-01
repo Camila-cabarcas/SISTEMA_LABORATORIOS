@@ -15,6 +15,7 @@ from django.db.models import Count, OuterRef, Prefetch, Q, QuerySet, Subquery
 from users.decorators import rol_requerido
 from users.helpers import (
     es_administrador,
+    puede_editar_mapa,
     puede_administrar_personal,
     puede_editar_descripcion,
     puede_gestionar_fichas,
@@ -622,9 +623,8 @@ def mapa_laboratorio(request, id):
         'fecha':              fecha.strftime('%Y-%m-%d'),
         'fecha_display':      fecha.strftime('%d/%m/%Y'),
         'es_admin':           request.user.rol.nombre in ['Administrador', 'Laboratorista'],
-        # Solo Administrador: mismo criterio que editar_mapa_laboratorio
-        # (es_admin de arriba también incluye al rol Laboratorista).
-        'puede_editar_mapa':  es_administrador(request.user),
+        # Administrador en cualquier laboratorio; Laboratorista solo en el suyo.
+        'puede_editar_mapa':  puede_editar_mapa(request.user, laboratorio),
         'horas_disponibles':  horas_disponibles,
         'hora_inicio_filtro': hora_inicio_str,
         'hora_fin_filtro':    hora_fin_str,
@@ -635,12 +635,12 @@ def mapa_laboratorio(request, id):
 
 @login_required
 def editar_mapa_laboratorio(request, lab_id):
-    """Editor del mapa (drag & drop de módulos). Solo Administrador: 403 para
-    cualquier otro rol. Se decide por rol (es_administrador), no por
-    is_staff; ver users/helpers.py."""
-    if not es_administrador(request.user):
-        raise PermissionDenied
+    """Editor del mapa (drag & drop de módulos). Administrador en cualquier
+    laboratorio; Laboratorista solo en el suyo. Monitor: 403. Ver
+    users/helpers.py (puede_editar_mapa)."""
     laboratorio = get_object_or_404(Laboratorio, id=lab_id)
+    if not puede_editar_mapa(request.user, laboratorio):
+        raise PermissionDenied
     modulos = laboratorio.modulos.select_related('division', 'categoria').order_by('nombre', 'id')
     divisiones = list(laboratorio.divisiones.all())
     categorias_lab, hay_sin_categoria = _categorias_de(modulos)
@@ -684,16 +684,17 @@ def guardar_mapa_laboratorio(request, lab_id):
     """Guarda el editor de mapa. Cuerpo JSON:
     {"modulos": [{"id": 1, "x": 120, "y": 40}, ...],
      "divisiones": [{"id": 3 | null, "nombre", "x", "y", "ancho", "alto"}, ...]}
-    ("divisiones" opcional). Solo Administrador.
+    ("divisiones" opcional). Administrador en cualquier laboratorio;
+    Laboratorista solo en el suyo.
 
     Todo o nada (ver laboratorio.services.divisiones.guardar_mapa): se valida
     el lote completo antes de escribir; un id ajeno o un valor inválido
     devuelve 400 sin tocar nada."""
     from .services.divisiones import MapaInvalido, guardar_mapa
 
-    if not es_administrador(request.user):
-        raise PermissionDenied
     laboratorio = get_object_or_404(Laboratorio, id=lab_id)
+    if not puede_editar_mapa(request.user, laboratorio):
+        raise PermissionDenied
 
     try:
         datos = json.loads(request.body)
